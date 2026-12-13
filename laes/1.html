@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Bogstav- & Ord-Jægeren</title>
     <style>
         * {
@@ -10,6 +10,7 @@
             margin: 0;
             padding: 0;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
@@ -20,6 +21,7 @@
             justify-content: center;
             min-height: 100vh;
             padding: 10px;
+            touch-action: manipulation;
         }
 
         #game-container {
@@ -81,6 +83,7 @@
             cursor: pointer;
             box-shadow: 0 6px 0 #ff8f00;
             transition: transform 0.1s;
+            touch-action: manipulation;
         }
         .start-btn:active { box-shadow: 0 2px 0 #ff8f00; transform: translateY(4px); }
         .start-btn.resume { background: #66bb6a; box-shadow: 0 6px 0 #388e3c; color: white; }
@@ -102,8 +105,9 @@
         }
 
         .pause-btn {
-            background: #e0e0e0; color: #333; border: none; padding: 6px 12px;
+            background: #e0e0e0; color: #333; border: none; padding: 8px 14px;
             border-radius: 8px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 0 #bdbdbd;
+            touch-action: manipulation;
         }
         .pause-btn:active { transform: translateY(3px); box-shadow: none; }
 
@@ -117,8 +121,9 @@
         
         .speaker-btn {
             background: #ff4081; color: white; border: none;
-            border-radius: 50%; width: 44px; height: 44px;
-            font-size: 20px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-radius: 50%; width: 48px; height: 48px;
+            font-size: 22px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            touch-action: manipulation;
         }
         .speaker-btn:active { transform: scale(0.95); }
 
@@ -133,11 +138,60 @@
         .trophy-display { font-size: 32px; }
         .score-num { font-size: 24px; font-weight: bold; color: #f57f17; }
 
-        canvas { background: linear-gradient(to bottom, #81d4fa, #e8f5e9); border: 4px solid #0288d1; border-radius: 12px; display: block; max-width: 100%; }
+        canvas {
+            background: linear-gradient(to bottom, #81d4fa, #e8f5e9);
+            border: 4px solid #0288d1;
+            border-radius: 12px;
+            display: block;
+            max-width: 100%;
+            touch-action: none;
+        }
+
+        /* TOUCH KONTROLLER */
+        .touch-pad {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .touch-btn {
+            background: #0288d1;
+            color: white;
+            border: none;
+            border-radius: 14px;
+            padding: 14px 22px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #01579b;
+            user-select: none;
+            touch-action: manipulation;
+            min-width: 72px;
+        }
+
+        .touch-btn:active {
+            box-shadow: 0 1px 0 #01579b;
+            transform: translateY(4px);
+        }
+
+        .touch-btn.dash-btn {
+            background: #ff7043;
+            box-shadow: 0 5px 0 #d84315;
+            font-size: 16px;
+            padding: 14px 20px;
+        }
+
+        .touch-btn.dash-btn:active {
+            box-shadow: 0 1px 0 #d84315;
+        }
 
         .hint-text { font-size: 13px; color: #555; margin-top: 8px; text-align: center; }
         .controls { margin-top: 15px; display: flex; gap: 10px; width: 100%; justify-content: space-between; flex-wrap: wrap; }
-        .btn { background-color: #0288d1; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 0 #01579b; }
+        .btn { background-color: #0288d1; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 0 #01579b; touch-action: manipulation; }
         .btn:hover { background-color: #039be5; }
         .btn:active { box-shadow: none; transform: translateY(4px); }
         .btn-io { background-color: #7cb342; box-shadow: 0 4px 0 #33691e; }
@@ -188,7 +242,15 @@
     </div>
 
     <canvas id="gameCanvas" width="500" height="360"></canvas>
-    <div class="hint-text">💡 <b>Styring:</b> ⬅️ ➡️ skift bane. <b>Pil Op/Ned</b> for turbo! <b>Mellemrum/P</b> for pause.</div>
+
+    <!-- Touch-knapper til skærm uden tastatur -->
+    <div class="touch-pad" aria-label="Touch-styring">
+        <button type="button" class="touch-btn" id="touch-left" aria-label="Flyt til venstre">⬅️</button>
+        <button type="button" class="touch-btn dash-btn" id="touch-dash" aria-label="Turbo fremdrift">🚀 Fart</button>
+        <button type="button" class="touch-btn" id="touch-right" aria-label="Flyt til højre">➡️</button>
+    </div>
+
+    <div class="hint-text">💡 <b>Styring:</b> ⬅️ ➡️ / tryk på banerne for at skifte. <b>Pil Op/Ned</b> eller <b>🚀 Fart</b> for turbo! <b>Mellemrum/P</b> for pause.</div>
 
     <div class="controls">
         <button class="btn btn-io" id="export-btn">Gem (Download)</button>
@@ -213,14 +275,12 @@ const DANISH_WORDS = [
 let gameMode = 'letters';
 let currentDataset = DANISH_ALPHABET;
 let isPaused = false;
-
-// Lås for at forhindre at flere bogstaver udløser "næste ord" på samme tid
-let isTransitioning = false; 
+let isTransitioning = false;
 
 // --- LYDSYSTEM (Google TTS & Web Audio) ---
 let audioCtx;
 const audioCache = {};
-let currentAudioInstance = null; // Holder styr på den lyd der pt. afspilles
+let currentAudioInstance = null;
 
 function getAudioContext() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -232,7 +292,6 @@ function playTargetAudio(text) {
     const char = text.toLowerCase();
     const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=da&client=tw-ob&q=${encodeURIComponent(char)}`;
 
-    // Afbryd igangværende TTS audio (forhindrer dobbelt-tale)
     if (currentAudioInstance) {
         currentAudioInstance.pause();
         currentAudioInstance.currentTime = 0;
@@ -256,7 +315,6 @@ function playTargetAudio(text) {
     }
 }
 
-// Lydeffekter
 function playJingle() {
     const ctx = getAudioContext(); const now = ctx.currentTime;
     const osc = ctx.createOscillator(); const gain = ctx.createGain();
@@ -346,6 +404,7 @@ let particles = [];
 let floatTexts = [];
 let baseSpeed = 1.0;
 let spawnTimer = 0;
+let loopStarted = false;
 
 function updateUI() {
     const trophy = document.getElementById('trophy-icon');
@@ -383,7 +442,7 @@ function setTarget(text) {
     currentTarget = text;
     upperCount = 0; lowerCount = 0; capCount = 0;
     isTextRevealed = false;
-    isTransitioning = false; // Lås op når vi har valgt et nyt mål
+    isTransitioning = false;
     updateUI();
     playTargetAudio(currentTarget);
 
@@ -432,7 +491,6 @@ function createParticles(x, y) {
     }
 }
 
-// --- PAUSE FUNKTIONALITET ---
 function togglePause() {
     isPaused = !isPaused;
     document.getElementById('pause-overlay').style.display = isPaused ? 'flex' : 'none';
@@ -441,8 +499,16 @@ function togglePause() {
 document.getElementById('pause-btn').addEventListener('click', togglePause);
 document.getElementById('resume-btn').addEventListener('click', togglePause);
 
+function moveLeft() {
+    if (isPaused) return;
+    if (playerLane > 0) playerLane--;
+}
 
-// --- KONTROL ---
+function moveRight() {
+    if (isPaused) return;
+    if (playerLane < 2) playerLane++;
+}
+
 function triggerDashIfValid() {
     if (isDashing || isPaused) return;
     const hasTargetInLane = fallingItems.some(item => 
@@ -451,12 +517,53 @@ function triggerDashIfValid() {
     if (hasTargetInLane) isDashing = true;
 }
 
+// Touch-knapper
+document.getElementById('touch-left').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    getAudioContext();
+    moveLeft();
+});
+
+document.getElementById('touch-right').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    getAudioContext();
+    moveRight();
+});
+
+document.getElementById('touch-dash').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    getAudioContext();
+    triggerDashIfValid();
+});
+
+// Tryk direkte på spillepladen (venstre/højre baner skifter bane, eller tryk på spiller/øverste del for dash)
+canvas.addEventListener('pointerdown', (e) => {
+    if (document.getElementById('start-overlay').style.display !== 'none' || isPaused) return;
+    getAudioContext();
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
+
+    const clickedLane = x < 166.6 ? 0 : (x < 333.3 ? 1 : 2);
+    if (clickedLane === playerLane && y < playerY + 35) {
+        triggerDashIfValid();
+    } else if (clickedLane < playerLane) {
+        moveLeft();
+    } else if (clickedLane > playerLane) {
+        moveRight();
+    } else {
+        triggerDashIfValid();
+    }
+});
+
 window.addEventListener('keydown', (e) => {
     if (document.getElementById('start-overlay').style.display !== 'none') return;
 
-    // Mellemrum er nu udelukkende kodet til Pause/Resume, ligesom P og Esc
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape' || e.key === ' ') {
-        e.preventDefault(); // Undgå at mellemrum scroller siden ned
+        e.preventDefault();
         togglePause();
         return;
     }
@@ -464,18 +571,15 @@ window.addEventListener('keydown', (e) => {
     if (isPaused) return;
 
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        if (playerLane > 0) playerLane--;
+        moveLeft();
     } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        if (playerLane < 2) playerLane++;
+        moveRight();
     } else if (['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S'].includes(e.key)) {
-        // Mellemrum er fjernet fra dash-knapperne
         e.preventDefault();
         triggerDashIfValid();
     }
 });
 
-
-// --- OPDATERING & TEGNING ---
 function update() {
     if (isPaused) return;
 
@@ -516,9 +620,8 @@ function update() {
                 let reqLower = gameMode === 'letters' ? 3 : 1;
                 let reqCap = gameMode === 'letters' ? 0 : 1;
 
-                // Tjekker om vi har nået målet OG at vi ikke allerede er i gang med at skifte (isTransitioning)
                 if (upperCount >= reqUpper && lowerCount >= reqLower && capCount >= reqCap && !isTransitioning) {
-                    isTransitioning = true; // Lås fast - blokerer yderligere timeouts
+                    isTransitioning = true;
                     addFloatingText("MEGET FLOT KLARET! 🌟", canvas.width/2, 180, '#d81b60');
                     setTimeout(selectNextTarget, 1000);
                 }
@@ -603,7 +706,6 @@ function gameLoop() {
     requestAnimationFrame(gameLoop);
 }
 
-// --- START FUNKTIONER ---
 function startGame(mode) {
     gameMode = mode;
     currentDataset = mode === 'letters' ? DANISH_ALPHABET : DANISH_WORDS;
@@ -616,14 +718,15 @@ function startGame(mode) {
     silentAudio.volume = 0; silentAudio.play().catch(e => {});
 
     selectNextTarget();
-    if (!spawnTimer) gameLoop(); 
+    if (!loopStarted) {
+        loopStarted = true;
+        gameLoop();
+    }
 }
 
 document.getElementById('start-letters-btn').addEventListener('click', () => startGame('letters'));
 document.getElementById('start-words-btn').addEventListener('click', () => startGame('words'));
 
-
-// --- UI EVENTS ---
 document.getElementById('sound-btn').addEventListener('click', () => playTargetAudio(currentTarget));
 
 document.getElementById('export-btn').addEventListener('click', () => {
