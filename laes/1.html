@@ -1,12 +1,3 @@
-Det var to rigtig gode observationer.
-
-Fejlen med de dobbelte lyde skyldtes, at spillet – i det splitsekund du fangede det sidste rigtige bogstav/ord – sommetider nåede at registrere kollision med *endnu* et bogstav. Det udløste funktionen "skift til næste" flere gange oven i hinanden. Jeg har nu indbygget en **"lås" (`isTransitioning`)**, så spillet kun kan skifte ord én gang, og samtidig afbrydes evt. tidligere lyd, hvis en ny startes.
-
-Derudover er **mellemrumstangenten** nu udelukkende kodet til Pause/Genoptag. Jeg har også opdateret "hjælpeteksten" under spillet, så det fremgår tydeligt.
-
-Her er den rettede kode, som du kan kopiere og gemme:
-
-```html
 <!DOCTYPE html>
 <html lang="da">
 <head>
@@ -663,5 +654,3 @@ document.getElementById('reset-btn').addEventListener('click', () => {
 </script>
 </body>
 </html>
-
-```
