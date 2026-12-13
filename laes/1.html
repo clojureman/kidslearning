@@ -1,0 +1,667 @@
+Det var to rigtig gode observationer.
+
+Fejlen med de dobbelte lyde skyldtes, at spillet – i det splitsekund du fangede det sidste rigtige bogstav/ord – sommetider nåede at registrere kollision med *endnu* et bogstav. Det udløste funktionen "skift til næste" flere gange oven i hinanden. Jeg har nu indbygget en **"lås" (`isTransitioning`)**, så spillet kun kan skifte ord én gang, og samtidig afbrydes evt. tidligere lyd, hvis en ny startes.
+
+Derudover er **mellemrumstangenten** nu udelukkende kodet til Pause/Genoptag. Jeg har også opdateret "hjælpeteksten" under spillet, så det fremgår tydeligt.
+
+Her er den rettede kode, som du kan kopiere og gemme:
+
+```html
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bogstav- & Ord-Jægeren</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #e0f7fa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        #game-container {
+            position: relative;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 640px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        /* OVERLAYS (Start og Pause) */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            border-radius: 16px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #start-overlay {
+            background: rgba(2, 136, 209, 0.98);
+        }
+
+        #pause-overlay {
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+        }
+
+        .overlay h2 { font-size: 32px; margin-bottom: 10px; }
+        .overlay p { font-size: 16px; margin-bottom: 30px; max-width: 400px; }
+        
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .start-btn {
+            background: #ffb300;
+            color: #333;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #ff8f00;
+            transition: transform 0.1s;
+        }
+        .start-btn:active { box-shadow: 0 2px 0 #ff8f00; transform: translateY(4px); }
+        .start-btn.resume { background: #66bb6a; box-shadow: 0 6px 0 #388e3c; color: white; }
+        .start-btn.resume:active { box-shadow: 0 2px 0 #388e3c; }
+
+        /* HEADER UI */
+        .header { position: relative; text-align: center; margin-bottom: 10px; width: 100%; }
+        
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .level-badge {
+            background: #ab47bc; color: white; padding: 4px 12px;
+            border-radius: 20px; font-size: 14px; font-weight: bold;
+        }
+
+        .pause-btn {
+            background: #e0e0e0; color: #333; border: none; padding: 6px 12px;
+            border-radius: 8px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 0 #bdbdbd;
+        }
+        .pause-btn:active { transform: translateY(3px); box-shadow: none; }
+
+        .target-box {
+            background: #fff9c4; border: 3px dashed #fbc02d;
+            border-radius: 12px; padding: 8px 20px; margin: 5px 0;
+            font-size: 20px; font-weight: bold; color: #333;
+            display: flex; align-items: center; justify-content: center; gap: 15px;
+        }
+        .target-letter { font-size: 32px; color: #d81b60; min-width: 90px; text-align: center; }
+        
+        .speaker-btn {
+            background: #ff4081; color: white; border: none;
+            border-radius: 50%; width: 44px; height: 44px;
+            font-size: 20px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .speaker-btn:active { transform: scale(0.95); }
+
+        .target-checklist { display: flex; gap: 8px; font-size: 14px; margin-top: 4px; justify-content: center; flex-wrap: wrap; }
+        .check-item { padding: 4px 10px; border-radius: 6px; background: #eee; color: #888; }
+        .check-item.done { background: #c8e6c9; color: #2e7d32; font-weight: bold; }
+
+        .score-board {
+            display: flex; align-items: center; justify-content: space-around;
+            width: 100%; background: #f5f5f5; border-radius: 10px; padding: 8px; margin: 8px 0;
+        }
+        .trophy-display { font-size: 32px; }
+        .score-num { font-size: 24px; font-weight: bold; color: #f57f17; }
+
+        canvas { background: linear-gradient(to bottom, #81d4fa, #e8f5e9); border: 4px solid #0288d1; border-radius: 12px; display: block; max-width: 100%; }
+
+        .hint-text { font-size: 13px; color: #555; margin-top: 8px; text-align: center; }
+        .controls { margin-top: 15px; display: flex; gap: 10px; width: 100%; justify-content: space-between; flex-wrap: wrap; }
+        .btn { background-color: #0288d1; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 0 #01579b; }
+        .btn:hover { background-color: #039be5; }
+        .btn:active { box-shadow: none; transform: translateY(4px); }
+        .btn-io { background-color: #7cb342; box-shadow: 0 4px 0 #33691e; }
+        #file-input { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <!-- START SKÆRM -->
+    <div id="start-overlay" class="overlay">
+        <h2>Jægeren 🌟</h2>
+        <p>Husk at skrue op for lyden! Vælg om du vil træne bogstaver eller de 100 mest almindelige danske ord.</p>
+        <div class="btn-group">
+            <button id="start-letters-btn" class="start-btn">🔤 SPIL BOGSTAVER</button>
+            <button id="start-words-btn" class="start-btn">📝 SPIL ORD</button>
+        </div>
+    </div>
+
+    <!-- PAUSE SKÆRM -->
+    <div id="pause-overlay" class="overlay">
+        <h2>Spillet er på pause ⏸️</h2>
+        <p>Du kan roligt trække vejret.</p>
+        <button id="resume-btn" class="start-btn resume">▶️ GENOPTAG SPIL</button>
+    </div>
+
+    <div class="header">
+        <div class="header-top">
+            <span class="level-badge" id="level-display">Niveau 1</span>
+            <button class="pause-btn" id="pause-btn" title="Sæt på pause (eller tryk Mellemrum/P)">⏸️ Pause</button>
+        </div>
+        
+        <div class="target-box">
+            <span>Hør lyden:</span>
+            <span id="target-display" class="target-letter">?</span>
+            <button class="speaker-btn" id="sound-btn" title="Hør lyden igen">🔊</button>
+        </div>
+
+        <div class="target-checklist" id="target-checklist">
+            <!-- Udfyldes dynamisk -->
+        </div>
+
+        <div class="score-board">
+            <div>Score: <span id="score-text" class="score-num">0</span> ⭐</div>
+            <div id="trophy-icon" class="trophy-display" title="Din pokal">🥉</div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="500" height="360"></canvas>
+    <div class="hint-text">💡 <b>Styring:</b> ⬅️ ➡️ skift bane. <b>Pil Op/Ned</b> for turbo! <b>Mellemrum/P</b> for pause.</div>
+
+    <div class="controls">
+        <button class="btn btn-io" id="export-btn">Gem (Download)</button>
+        <button class="btn btn-io" id="import-btn">Hent (Upload)</button>
+        <input type="file" id="file-input" accept=".json">
+        <button class="btn" id="reset-btn">Nulstil spil</button>
+    </div>
+</div>
+
+<script>
+const DANISH_ALPHABET = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','Æ','Ø','Å'];
+
+const DANISH_WORDS = [
+    "og","i","jeg","det","at","en","den","til","er","som","på","de","med","han","af","for","ikke","der","var",
+    "mig","sig","men","et","har","om","vi","min","havde","ham","hun","nu","over","da","fra","du","ud","sin",
+    "dem","os","op","man","hans","hvor","eller","hvad","skal","selv","her","alle","vil","blive","kan","blev",
+    "hvis","ved","noget","nogle","kun","ind","gå","efter","så","ned","skulle","alt","ville","have","når","sådan",
+    "kunne","komme","være","også","under","meget","to","denne","disse","andet","andre","mange","godt","helt",
+    "før","fik","år","dag","mod","tage","gøre","igen","klog","måske","blandt","sammen","holde","vise","hvem","ny"
+];
+
+let gameMode = 'letters';
+let currentDataset = DANISH_ALPHABET;
+let isPaused = false;
+
+// Lås for at forhindre at flere bogstaver udløser "næste ord" på samme tid
+let isTransitioning = false; 
+
+// --- LYDSYSTEM (Google TTS & Web Audio) ---
+let audioCtx;
+const audioCache = {};
+let currentAudioInstance = null; // Holder styr på den lyd der pt. afspilles
+
+function getAudioContext() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+}
+
+function playTargetAudio(text) {
+    const char = text.toLowerCase();
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=da&client=tw-ob&q=${encodeURIComponent(char)}`;
+
+    // Afbryd igangværende TTS audio (forhindrer dobbelt-tale)
+    if (currentAudioInstance) {
+        currentAudioInstance.pause();
+        currentAudioInstance.currentTime = 0;
+    }
+    window.speechSynthesis.cancel();
+
+    if (!audioCache[char]) {
+        audioCache[char] = new Audio(url);
+    }
+    
+    currentAudioInstance = audioCache[char];
+    currentAudioInstance.currentTime = 0;
+    let playPromise = currentAudioInstance.play();
+    
+    if (playPromise !== undefined) {
+        playPromise.catch(error => {
+            let msg = new SpeechSynthesisUtterance(char);
+            msg.lang = 'da-DK';
+            window.speechSynthesis.speak(msg);
+        });
+    }
+}
+
+// Lydeffekter
+function playJingle() {
+    const ctx = getAudioContext(); const now = ctx.currentTime;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.08); osc.frequency.setValueAtTime(783.99, now + 0.16);
+    gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.start(now); osc.stop(now + 0.35);
+}
+
+function playDodgeSound() {
+    const ctx = getAudioContext(); const now = ctx.currentTime;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(500, now + 0.15);
+    gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.start(now); osc.stop(now + 0.15);
+}
+
+// --- SPACED REPETITION ENGINE ---
+class SRSManager {
+    constructor(mode) {
+        this.mode = mode;
+        this.storageKey = 'bogstav_srs_v9_' + mode;
+        this.starsKey = 'bogstav_stars_v9_' + mode;
+        this.levelKey = 'bogstav_level_v9_' + mode;
+        this.dataset = mode === 'letters' ? DANISH_ALPHABET : DANISH_WORDS;
+
+        this.stats = JSON.parse(localStorage.getItem(this.storageKey)) || this.initStats();
+        this.totalStars = parseInt(localStorage.getItem(this.starsKey)) || 0;
+        this.level = parseInt(localStorage.getItem(this.levelKey)) || 1;
+    }
+    initStats() {
+        let stats = {};
+        this.dataset.forEach(item => stats[item] = { weight: 10 });
+        return stats;
+    }
+    save() {
+        localStorage.setItem(this.storageKey, JSON.stringify(this.stats));
+        localStorage.setItem(this.starsKey, this.totalStars.toString());
+        localStorage.setItem(this.levelKey, this.level.toString());
+    }
+    getNextTarget() {
+        let total = 0;
+        this.dataset.forEach(item => total += (this.stats[item] ? this.stats[item].weight : 10));
+        let rand = Math.random() * total;
+        for (let item of this.dataset) {
+            let weight = this.stats[item] ? this.stats[item].weight : 10;
+            if (rand < weight) return item;
+            rand -= weight;
+        }
+        return this.dataset[0];
+    }
+    registerSuccess(item) {
+        if (!this.stats[item]) this.stats[item] = { weight: 10 };
+        this.stats[item].weight = Math.max(2, this.stats[item].weight - 2);
+        this.totalStars += 2;
+        this.level = Math.floor(this.totalStars / 20) + 1;
+        this.save();
+    }
+    registerBonus() { this.totalStars += 1; this.save(); }
+    reset() { this.stats = this.initStats(); this.totalStars = 0; this.level = 1; this.save(); }
+}
+
+// --- SPIL ENGINE ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let srs;
+
+let lanes = [83, 250, 416];
+let playerLane = 1;
+const DEFAULT_PLAYER_Y = 300;
+let playerY = DEFAULT_PLAYER_Y;
+
+let isDashing = false;
+let dashSpeed = 22;
+
+let currentTarget = '';
+let upperCount = 0;
+let lowerCount = 0;
+let capCount = 0;
+
+let isTextRevealed = false;
+let revealTimer = null;
+
+let fallingItems = [];
+let particles = [];
+let floatTexts = [];
+let baseSpeed = 1.0;
+let spawnTimer = 0;
+
+function updateUI() {
+    const trophy = document.getElementById('trophy-icon');
+    if (srs.totalStars < 20) trophy.innerText = '🥉';
+    else if (srs.totalStars < 50) trophy.innerText = '🥈';
+    else if (srs.totalStars < 100) trophy.innerText = '🥇';
+    else trophy.innerText = '💎';
+
+    document.getElementById('score-text').innerText = srs.totalStars;
+    document.getElementById('level-display').innerText = `Niveau ${srs.level}`;
+
+    const display = document.getElementById('target-display');
+    if (isTextRevealed) {
+        display.innerText = gameMode === 'letters' ? `${currentTarget} / ${currentTarget.toLowerCase()}` : currentTarget;
+    } else {
+        display.innerText = '?';
+    }
+
+    const checklistEl = document.getElementById('target-checklist');
+    if (gameMode === 'letters') {
+        checklistEl.innerHTML = `
+            <span class="check-item ${upperCount >= 3 ? 'done' : ''}">Store: ${upperCount}/3</span>
+            <span class="check-item ${lowerCount >= 3 ? 'done' : ''}">Små: ${lowerCount}/3</span>
+        `;
+    } else {
+        checklistEl.innerHTML = `
+            <span class="check-item ${upperCount >= 1 ? 'done' : ''}">STORE: ${upperCount}/1</span>
+            <span class="check-item ${lowerCount >= 1 ? 'done' : ''}">små: ${lowerCount}/1</span>
+            <span class="check-item ${capCount >= 1 ? 'done' : ''}">Stort for.: ${capCount}/1</span>
+        `;
+    }
+}
+
+function setTarget(text) {
+    currentTarget = text;
+    upperCount = 0; lowerCount = 0; capCount = 0;
+    isTextRevealed = false;
+    isTransitioning = false; // Lås op når vi har valgt et nyt mål
+    updateUI();
+    playTargetAudio(currentTarget);
+
+    if (revealTimer) clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => {
+        isTextRevealed = true;
+        updateUI();
+    }, 2000);
+}
+
+function selectNextTarget() { setTarget(srs.getNextTarget()); }
+
+function spawnItem() {
+    const lane = Math.floor(Math.random() * 3);
+    let text = currentTarget;
+
+    if (Math.random() > 0.55) {
+        const others = currentDataset.filter(l => l !== currentTarget);
+        text = others[Math.floor(Math.random() * others.length)];
+    }
+
+    const formatCount = gameMode === 'letters' ? 2 : 3;
+    const format = Math.floor(Math.random() * formatCount);
+    
+    let displayChar = '';
+    if (format === 0) displayChar = text.toUpperCase();
+    else if (format === 1) displayChar = text.toLowerCase();
+    else if (format === 2) displayChar = text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+
+    fallingItems.push({
+        x: lanes[lane], y: -30, text: text, format: format,
+        displayChar: displayChar, lane: lane, collected: false
+    });
+}
+
+function addFloatingText(text, x, y, color = '#2e7d32') {
+    floatTexts.push({ text, x, y, alpha: 1.0, color });
+}
+
+function createParticles(x, y) {
+    for (let i = 0; i < 15; i++) {
+        particles.push({
+            x: x, y: y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6 - 1,
+            size: Math.random() * 6 + 4, color: `hsl(${Math.random() * 360}, 100%, 50%)`, life: 30
+        });
+    }
+}
+
+// --- PAUSE FUNKTIONALITET ---
+function togglePause() {
+    isPaused = !isPaused;
+    document.getElementById('pause-overlay').style.display = isPaused ? 'flex' : 'none';
+}
+
+document.getElementById('pause-btn').addEventListener('click', togglePause);
+document.getElementById('resume-btn').addEventListener('click', togglePause);
+
+
+// --- KONTROL ---
+function triggerDashIfValid() {
+    if (isDashing || isPaused) return;
+    const hasTargetInLane = fallingItems.some(item => 
+        !item.collected && item.lane === playerLane && item.text === currentTarget && item.y < playerY
+    );
+    if (hasTargetInLane) isDashing = true;
+}
+
+window.addEventListener('keydown', (e) => {
+    if (document.getElementById('start-overlay').style.display !== 'none') return;
+
+    // Mellemrum er nu udelukkende kodet til Pause/Resume, ligesom P og Esc
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape' || e.key === ' ') {
+        e.preventDefault(); // Undgå at mellemrum scroller siden ned
+        togglePause();
+        return;
+    }
+
+    if (isPaused) return;
+
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        if (playerLane > 0) playerLane--;
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        if (playerLane < 2) playerLane++;
+    } else if (['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S'].includes(e.key)) {
+        // Mellemrum er fjernet fra dash-knapperne
+        e.preventDefault();
+        triggerDashIfValid();
+    }
+});
+
+
+// --- OPDATERING & TEGNING ---
+function update() {
+    if (isPaused) return;
+
+    spawnTimer++;
+    if (spawnTimer > 90) { spawnItem(); spawnTimer = 0; }
+
+    if (isDashing) {
+        playerY -= dashSpeed;
+        createParticles(lanes[playerLane], playerY + 20);
+
+        if (playerY <= -30) {
+            playerY = DEFAULT_PLAYER_Y;
+            isDashing = false;
+        }
+    } else if (playerY < DEFAULT_PLAYER_Y) {
+        playerY += 15;
+        if (playerY > DEFAULT_PLAYER_Y) playerY = DEFAULT_PLAYER_Y;
+    }
+
+    for (let i = fallingItems.length - 1; i >= 0; i--) {
+        let item = fallingItems[i];
+        item.y += (baseSpeed + (srs.level * 0.1));
+
+        if (!item.collected && item.lane === playerLane && Math.abs(item.y - playerY) < 35) {
+            if (item.text === currentTarget) {
+                item.collected = true;
+                playJingle();
+                createParticles(lanes[playerLane], playerY);
+                
+                if (item.format === 0) { upperCount++; addFloatingText("Flot! STORE", lanes[playerLane], playerY); }
+                else if (item.format === 1) { lowerCount++; addFloatingText("Super! små", lanes[playerLane], playerY); }
+                else if (item.format === 2) { capCount++; addFloatingText("Godt! Stort forbogstav", lanes[playerLane], playerY); }
+                
+                srs.registerSuccess(currentTarget);
+                updateUI();
+
+                let reqUpper = gameMode === 'letters' ? 3 : 1;
+                let reqLower = gameMode === 'letters' ? 3 : 1;
+                let reqCap = gameMode === 'letters' ? 0 : 1;
+
+                // Tjekker om vi har nået målet OG at vi ikke allerede er i gang med at skifte (isTransitioning)
+                if (upperCount >= reqUpper && lowerCount >= reqLower && capCount >= reqCap && !isTransitioning) {
+                    isTransitioning = true; // Lås fast - blokerer yderligere timeouts
+                    addFloatingText("MEGET FLOT KLARET! 🌟", canvas.width/2, 180, '#d81b60');
+                    setTimeout(selectNextTarget, 1000);
+                }
+            } else if (!isDashing) {
+                item.collected = true; 
+            }
+        }
+
+        if (item.y > canvas.height + 30) {
+            if (!item.collected && item.text !== currentTarget && item.lane === playerLane) {
+                playDodgeSound();
+                srs.registerBonus();
+                addFloatingText("Flot undgået! +1 ⭐", lanes[playerLane], canvas.height - 40, '#f57f17');
+                updateUI();
+            }
+            fallingItems.splice(i, 1);
+        }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i]; p.x += p.vx; p.y += p.vy; p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+        let ft = floatTexts[i]; ft.y -= 1.5; ft.alpha -= 0.02;
+        if (ft.alpha <= 0) floatTexts.splice(i, 1);
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+    ctx.setLineDash([8, 8]); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(166, 0); ctx.lineTo(166, canvas.height);
+    ctx.moveTo(333, 0); ctx.lineTo(333, canvas.height); ctx.stroke(); ctx.setLineDash([]);
+
+    let px = lanes[playerLane];
+    ctx.fillStyle = isDashing ? '#ff5722' : '#ffb74d';
+    ctx.beginPath(); ctx.arc(px, playerY, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#f57c00'; ctx.stroke();
+    ctx.fillStyle = '#333';
+    ctx.beginPath(); ctx.arc(px - 8, playerY - 4, 4, 0, Math.PI * 2); ctx.arc(px + 8, playerY - 4, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, playerY + 2, 12, 0, Math.PI); ctx.stroke();
+
+    fallingItems.forEach(item => {
+        if (item.collected) return;
+        
+        ctx.font = 'bold 22px sans-serif';
+        let textWidth = ctx.measureText(item.displayChar).width;
+        let boxWidth = Math.max(50, textWidth + 20); 
+        
+        ctx.fillStyle = '#ffffff';
+        ctx.lineWidth = 2; ctx.strokeStyle = '#0288d1';
+        
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(item.x - boxWidth/2, item.y - 25, boxWidth, 50, 25);
+        } else {
+            ctx.arc(item.x, item.y, 25, 0, Math.PI * 2); 
+        }
+        ctx.fill(); ctx.stroke();
+        
+        ctx.fillStyle = '#0288d1'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(item.displayChar, item.x, item.y + 2);
+    });
+
+    particles.forEach(p => {
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    });
+
+    floatTexts.forEach(ft => {
+        ctx.fillStyle = ft.color; ctx.globalAlpha = ft.alpha;
+        ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y); ctx.globalAlpha = 1.0;
+    });
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// --- START FUNKTIONER ---
+function startGame(mode) {
+    gameMode = mode;
+    currentDataset = mode === 'letters' ? DANISH_ALPHABET : DANISH_WORDS;
+    document.getElementById('start-overlay').style.display = 'none';
+    
+    srs = new SRSManager(gameMode);
+    
+    getAudioContext();
+    let silentAudio = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&tl=da&client=tw-ob&q=a');
+    silentAudio.volume = 0; silentAudio.play().catch(e => {});
+
+    selectNextTarget();
+    if (!spawnTimer) gameLoop(); 
+}
+
+document.getElementById('start-letters-btn').addEventListener('click', () => startGame('letters'));
+document.getElementById('start-words-btn').addEventListener('click', () => startGame('words'));
+
+
+// --- UI EVENTS ---
+document.getElementById('sound-btn').addEventListener('click', () => playTargetAudio(currentTarget));
+
+document.getElementById('export-btn').addEventListener('click', () => {
+    if (!srs) return;
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ stats: srs.stats, stars: srs.totalStars, level: srs.level }));
+    const a = document.createElement('a'); a.href = dataStr; a.download = `jægeren_${gameMode}_data.json`; a.click();
+});
+
+document.getElementById('import-btn').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0]; if (!file || !srs) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = JSON.parse(e.target.result);
+            if(data.stats) { srs.stats = data.stats; srs.totalStars = data.stars || 0; srs.level = data.level || 1; srs.save(); selectNextTarget(); }
+        } catch(err) { alert("Kunne ikke læse filen"); }
+    };
+    reader.readAsText(file);
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+    if (srs && confirm("Vil du nulstille dine fremskridt for denne spiltype?")) { 
+        srs.reset(); 
+        selectNextTarget(); 
+    }
+});
+</script>
+</body>
+</html>
+
+```
